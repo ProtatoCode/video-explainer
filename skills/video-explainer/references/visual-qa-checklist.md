@@ -1,36 +1,29 @@
-# Visual & Mechanical QA Checklist
+# Visual & Mechanical QA Checklist (v2 Illustrated Cinema)
 
-Never treat a video as complete just because `remotion render` exited 0. Run both gates and fix any defect before delivering.
+Run both gates and pass the PowerPoint Smell Test before delivering.
 
-## Gate 1 — Visual Contact Sheet Inspection (`qa_inspect.py contact-sheet`)
+## Gate 1 — Contact Sheet Inspection (`qa_inspect.py contact-sheet`)
 
-Inspect `qa_contact_sheet.png` (and spot-check `9:16` stills if targeting vertical) against every item below:
+Inspect `qa_contact_sheet.png` (and spot-check `9:16` stills if vertical output is enabled):
 
-1. **Zero Overlaps:** No text labels overlap SVG strokes, arrows, cards, or adjacent labels.
-2. **Caption Safe Zone:** Bottom caption pill (`WordCaptions`) sits cleanly below all scene illustrations (`y > 880` on 16:9, `y > 1480` on 9:16) with comfortable breathing room.
-3. **Zero Clipping:** No `RoughSketch` borders, arrowheads, or chart labels clip against card edges or SVG `viewBox` bounds (always set `overflow: "visible"` on SVGs when strokes/tips approach edges).
-4. **Legibility & Contrast:** Body labels `>= 18px`, headlines `>= 52px`, clear contrast against card surfaces and dark/light backgrounds.
-5. **Visual Progression:** Early (`25%`), mid (`55%`), and late (`85%`) tiles within each scene visibly evolve — strokes draw in, charts grow, highlights shift with narration.
-6. **Zero Dead Frames:** No empty stages, uninitialized fonts, or stuck animations.
+1. **PowerPoint Smell Test (CRITICAL):** Reject any frame with top chapter pills, slide numbers, numbered titles (`1. ...`), card borders, bullet lists, or engineering grids. Every frame must feel like a full-bleed animated film!
+2. **Illustration & Atmosphere Richness:** Full-bleed layered backdrops, glowing rims, floating bokeh/sparkles, expressive animated actors, and unmistakable Kurzgesagt color saturation.
+3. **Motion Progression:** Early (`25%`), mid (`55%`), and late (`85%`) frames within every scene must visibly evolve (camera push/pull, actors moving/reacting, shockwaves/rays drawing, faces changing mood).
+4. **Frameless Subtitle Readability:** `CinemaCaptions` sits cleanly in the lower safe area (`bottom: 48px` on 16:9 / `bottom: 148px` on 9:16) with crisp shadow contrast against colorful art and zero actor overlap.
+5. **Zero Clipping or Broken Art:** No cutoff `WowCallout` phrases, no unwanted AI-generated text inside backdrop art, no clipped SVG bounds (`overflow: "visible"`).
 
 ## Gate 2 — Mechanical Audit (`qa_inspect.py audit-mp4`)
 
 `qa_report.json` must report `"passed": true`:
-- Video & audio streams both present.
-- Resolution matches target (`1920×1080` or `1080×1920`) at expected FPS (`30`).
-- Duration within `±350ms` of `timing_manifest.json`.
-- `blackSegments` empty (no `>0.6s` accidental black screens).
-- `freezeDurationsSec` empty (no `>3.5s` completely frozen frames).
+- Video & audio streams both present (`min(w, h) >= 720`, `max(w, h) >= 1280`, `30fps`).
+- Duration synced within `±350ms` of `timing_manifest.json`.
+- `blackSegments` empty (`blackdetect=d=0.6:pic_th=0.98:pix_th=0.04`).
+- `freezeDurationsSec` empty (`freezedetect=n=-60dB:d=3.5`).
 - Integrated loudness (`ebur128`) within `-17.5` to `-11.0 LUFS` (target `-14 LUFS`).
 
-## Linux Headless / Cloud CPU Render Flags
-
-On headless Linux containers/VMs without GPU acceleration:
-- Prefer Remotion's lightweight `chrome-headless-shell` (`npx remotion browser ensure`) and `--x264-preset=veryfast --codec=h264`.
-- On 2-vCPU cloud VMs, if 1080p renders slowly, pass `--scale=0.666667` for crisp 1280×720 HD (~2.2× faster):
+## Cloud CPU Render Flags
 
 ```bash
 npx remotion render <CompositionId> out/video.mp4 \
   --concurrency=2 --x264-preset=veryfast --codec=h264
 ```
-

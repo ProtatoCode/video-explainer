@@ -11,7 +11,7 @@ const manifest = manifestJson as TimingManifest;
 
 export const RemotionRoot: React.FC = () => {
   const defaultProps: VideoProps = {
-    themeName: "midnight-slate",
+    themeName: "kurzgesagt-cosmos",
     includeAudio: false,
   };
 

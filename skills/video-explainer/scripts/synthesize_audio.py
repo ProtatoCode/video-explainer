@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Audio-first narration & word-level timing synthesizer for VideoExplainer.
+"""Audio-first expressive narration & word-level timing synthesizer for VideoExplainer v2.
 
-Zero API billing: uses edge-tts (default free neural voices + WordBoundary
-timings) with optional local offline fallback (kokoro-onnx / espeak-ng),
-measures exact per-scene clip durations with ffprobe, and emits:
-  - narration.wav
+Zero API billing by default:
+  - Default engine: Kokoro-82M (kokoro-onnx) with expressive storyteller voice blends
+    (e.g., `kurzgesagt` = 55% bm_fable + 45% bm_george) + local faster-whisper word alignment.
+  - Cloud zero-key fallback: edge-tts with WordBoundary timings.
+  - Optional paid adapter: --engine elevenlabs (uses ELEVENLABS_API_KEY env var).
+
+Emits:
+  - narration.wav (48kHz stereo PCM)
   - timing_manifest.json
   - captions.json (@remotion/captions Caption[] format)
   - <slug>.srt
@@ -14,15 +18,59 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import difflib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 import wave
 from pathlib import Path
 from typing import Any
+
+KOKORO_PRESETS: dict[str, dict[str, Any]] = {
+    "kurzgesagt": {
+        "blend": "bm_fable:0.55+bm_george:0.45",
+        "lang": "en-gb",
+        "speed": 1.02,
+    },
+    "warm-storyteller": {
+        "blend": "af_heart:0.70+af_bella:0.30",
+        "lang": "en-us",
+        "speed": 1.02,
+    },
+    "bold-cinematic": {
+        "blend": "am_fenrir:0.60+am_michael:0.40",
+        "lang": "en-us",
+        "speed": 1.0,
+    },
+}
+
+NUMBER_ALIASES = {
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "twenty": "20",
+    "thirty": "30",
+    "forty": "40",
+    "fifty": "50",
+    "hundred": "100",
+    "thousand": "1000",
+    "million": "1000000",
+    "billion": "1000000000",
+}
 
 
 def slugify(text: str) -> str:
@@ -31,7 +79,22 @@ def slugify(text: str) -> str:
 
 
 def normalize_word(w: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", w.lower())
+    cleaned = re.sub(r"[^a-z0-9]", "", w.lower())
+    return NUMBER_ALIASES.get(cleaned, cleaned)
+
+
+def tokenize_script_words(text: str) -> list[str]:
+    """Split spoken text into display word tokens while preserving punctuation."""
+    # Split em/en-dashes joined to words into separate spoken units with dash attached to first half
+    prepared = re.sub(r"([a-zA-Z0-9])([—–])([a-zA-Z0-9])", r"\1\2 \3", text.strip())
+    raw = prepared.split()
+    tokens: list[str] = []
+    for tok in raw:
+        if re.search(r"[a-zA-Z0-9]", tok):
+            tokens.append(tok)
+        elif tokens and tok in {",", ".", "!", "?", ";", ":", "—", "–", "-"}:
+            tokens[-1] = tokens[-1] + tok
+    return tokens
 
 
 def get_audio_duration_ms(path: Path) -> int:
@@ -55,9 +118,7 @@ def distribute_words_proportionally(
     window_start_ms: int,
     window_end_ms: int,
 ) -> list[dict[str, Any]]:
-    raw_tokens = [t for t in text.strip().split() if t and re.search(r"[a-zA-Z0-9]", t)]
-    if not raw_tokens:
-        raw_tokens = [t for t in text.strip().split() if t]
+    raw_tokens = tokenize_script_words(text)
     if not raw_tokens:
         return []
 
@@ -78,27 +139,81 @@ def distribute_words_proportionally(
     return out
 
 
+def align_script_to_whisper(
+    raw_text: str,
+    whisper_words: list[dict[str, Any]],
+    speech_ms: int,
+) -> list[dict[str, Any]]:
+    """Map Whisper's measured word timestamps back onto exact script spelling & punctuation."""
+    script_tokens = tokenize_script_words(raw_text)
+    if not script_tokens:
+        return []
+    if not whisper_words:
+        return distribute_words_proportionally(raw_text, 40, max(160, speech_ms - 60))
+
+    s_norm = [normalize_word(t) for t in script_tokens]
+    w_norm = [normalize_word(w["text"]) for w in whisper_words]
+
+    matcher = difflib.SequenceMatcher(None, s_norm, w_norm, autojunk=False)
+    matched: list[tuple[int, int] | None] = [None] * len(script_tokens)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            for offset in range(i2 - i1):
+                matched[i1 + offset] = (
+                    int(whisper_words[j1 + offset]["startMs"]),
+                    int(whisper_words[j1 + offset]["endMs"]),
+                )
+        elif tag == "replace" and (i2 - i1) == (j2 - j1):
+            for offset in range(i2 - i1):
+                matched[i1 + offset] = (
+                    int(whisper_words[j1 + offset]["startMs"]),
+                    int(whisper_words[j1 + offset]["endMs"]),
+                )
+
+    # Interpolate any unmatched gaps cleanly between matched anchor boundaries
+    n = len(script_tokens)
+    idx = 0
+    while idx < n:
+        if matched[idx] is not None:
+            idx += 1
+            continue
+        gap_start = idx
+        while idx < n and matched[idx] is None:
+            idx += 1
+        gap_end = idx
+
+        left_ms = matched[gap_start - 1][1] if gap_start > 0 and matched[gap_start - 1] else 20
+        right_ms = (
+            matched[gap_end][0]
+            if gap_end < n and matched[gap_end]
+            else max(left_ms + 120 * (gap_end - gap_start), speech_ms - 40)
+        )
+        right_ms = max(left_ms + 50 * (gap_end - gap_start), right_ms)
+        gap_text = " ".join(script_tokens[gap_start:gap_end])
+        sub = distribute_words_proportionally(gap_text, left_ms, right_ms)
+        for k, item in enumerate(sub):
+            if gap_start + k < gap_end:
+                matched[gap_start + k] = (item["startMs"], item["endMs"])
+
+    out: list[dict[str, Any]] = []
+    for tok, span in zip(script_tokens, matched):
+        s_ms, e_ms = span if span is not None else (0, 120)
+        out.append({"text": tok, "startMs": s_ms, "endMs": max(s_ms + 40, e_ms)})
+    return out
+
+
 def align_punctuation(boundary_words: list[dict[str, Any]], raw_text: str) -> list[dict[str, Any]]:
-    """Re-attach punctuation from the original script onto WordBoundary tokens."""
+    """Re-attach punctuation from the original script onto Edge WordBoundary tokens."""
     if not boundary_words:
         return boundary_words
 
-    raw_tokens = raw_text.strip().split()
-    cleaned_raw: list[str] = []
-    for tok in raw_tokens:
-        if re.search(r"[a-zA-Z0-9]", tok):
-            cleaned_raw.append(tok)
-        elif cleaned_raw and tok in {",", ".", "!", "?", ";", ":", "—", "–", "-"}:
-            # Attach trailing punctuation if space-separated
-            cleaned_raw[-1] = cleaned_raw[-1] + tok
-
+    cleaned_raw = tokenize_script_words(raw_text)
     result = [dict(w) for w in boundary_words]
     r_idx = 0
     for w in result:
         wn = normalize_word(w["text"])
         if not wn:
             continue
-        # Look ahead a few tokens for matching word to copy exact casing/punctuation
         for look in range(r_idx, min(len(cleaned_raw), r_idx + 4)):
             rn = normalize_word(cleaned_raw[look])
             if rn == wn or (len(wn) >= 3 and (rn.startswith(wn) or wn.startswith(rn))):
@@ -109,6 +224,122 @@ def align_punctuation(boundary_words: list[dict[str, Any]], raw_text: str) -> li
     return result
 
 
+class KokoroSession:
+    def __init__(self) -> None:
+        # Initialize faster-whisper (ctranslate2/MKL) BEFORE numpy/onnxruntime
+        from faster_whisper import WhisperModel
+
+        self.whisper = WhisperModel("tiny.en", device="cpu", compute_type="int8")
+
+        import numpy as np
+        from kokoro_onnx import Kokoro
+
+        self._np = np
+        cache_root = Path(os.environ.get("VIDEO_EXPLAINER_CACHE", Path.home() / ".cache" / "video-explainer"))
+        kokoro_dir = cache_root / "kokoro"
+        model_path = kokoro_dir / "kokoro-v1.0.onnx"
+        voices_path = kokoro_dir / "voices-v1.0.bin"
+        if not model_path.exists() or not voices_path.exists():
+            raise FileNotFoundError(
+                f"Kokoro model weights not found in {kokoro_dir}. Run setup.sh first."
+            )
+        self.kokoro = Kokoro(str(model_path), str(voices_path))
+
+    def resolve_voice(self, voice_spec: str) -> tuple[Any, str, float]:
+        spec = (voice_spec or "kurzgesagt").strip()
+        lang = "en-us"
+        speed = 1.02
+
+        if spec in KOKORO_PRESETS:
+            preset = KOKORO_PRESETS[spec]
+            blend_expr = preset["blend"]
+            lang = preset["lang"]
+            speed = float(preset["speed"])
+        else:
+            blend_expr = spec
+
+        # Auto-infer British English if blending bm_/bf_ voices
+        if "+" in blend_expr or ":" in blend_expr:
+            parts = [p.strip() for p in blend_expr.split("+") if p.strip()]
+            style_acc = None
+            total_w = 0.0
+            first_voice = ""
+            for p in parts:
+                if ":" in p:
+                    vname, w_str = p.split(":", 1)
+                    weight = float(w_str)
+                else:
+                    vname, weight = p, 1.0
+                vname = vname.strip()
+                if not first_voice:
+                    first_voice = vname
+                vec = self.kokoro.get_voice_style(vname) * weight
+                style_acc = vec if style_acc is None else (style_acc + vec)
+                total_w += weight
+            if style_acc is None or total_w <= 0:
+                raise ValueError(f"Invalid Kokoro voice blend: {voice_spec}")
+            style_acc = style_acc / total_w
+            if first_voice.startswith(("bf_", "bm_")) and spec not in KOKORO_PRESETS:
+                lang = "en-gb"
+            return style_acc, lang, speed
+
+        # Single named voice (handle Edge voice accidental pass-through gracefully)
+        available = set(self.kokoro.get_voices())
+        if blend_expr not in available:
+            preset = KOKORO_PRESETS["kurzgesagt"]
+            return self.resolve_voice(preset["blend"])
+        if blend_expr.startswith(("bf_", "bm_")):
+            lang = "en-gb"
+        return blend_expr, lang, speed
+
+    def synthesize(
+        self,
+        text: str,
+        voice_spec: str,
+        rate_str: str,
+        out_raw_wav: Path,
+    ) -> tuple[list[dict[str, Any]], int]:
+        import soundfile as sf
+
+        voice_arg, lang, base_speed = self.resolve_voice(voice_spec)
+        # Allow optional "+10%" or "-5%" speed tweak
+        speed = base_speed
+        m_rate = re.match(r"^([+-]?\d+)%$", rate_str.strip())
+        if m_rate:
+            pct = int(m_rate.group(1))
+            speed = max(0.75, min(1.35, base_speed * (1.0 + pct / 100.0)))
+
+        samples, sr = self.kokoro.create(
+            text,
+            voice=voice_arg,
+            speed=speed,
+            lang=lang,
+            trim=True,
+        )
+        samples = self._np.asarray(samples, dtype=self._np.float32)
+        sf.write(str(out_raw_wav), samples, sr)
+        speech_ms = max(1, int(round((len(samples) / sr) * 1000.0)))
+
+        # Resample 24kHz -> 16kHz in memory to bypass PyAV file decoding
+        n16 = max(1, int(round(len(samples) * 16000.0 / sr)))
+        samples_16k = self._np.interp(
+            self._np.linspace(0, len(samples) - 1, n16),
+            self._np.arange(len(samples)),
+            samples,
+        ).astype(self._np.float32)
+
+        segs, _ = self.whisper.transcribe(samples_16k, word_timestamps=True)
+        w_words: list[dict[str, Any]] = []
+        for s in segs:
+            for wd in s.words or []:
+                s_ms = int(round(float(wd.start) * 1000.0))
+                e_ms = max(s_ms + 30, int(round(float(wd.end) * 1000.0)))
+                w_words.append({"text": wd.word.strip(), "startMs": s_ms, "endMs": e_ms})
+
+        aligned = align_script_to_whisper(text, w_words, speech_ms)
+        return aligned, speech_ms
+
+
 async def synth_edge_tts(
     text: str,
     voice: str,
@@ -117,7 +348,8 @@ async def synth_edge_tts(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     import edge_tts
 
-    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, boundary="WordBoundary")
+    edge_voice = voice if "Neural" in voice else "en-GB-RyanNeural"
+    comm = edge_tts.Communicate(text=text, voice=edge_voice, rate=rate, boundary="WordBoundary")
     word_events: list[dict[str, Any]] = []
     sentence_events: list[dict[str, Any]] = []
 
@@ -130,47 +362,81 @@ async def synth_edge_tts(
                 start_ms = int(round(chunk["offset"] / 10000.0))
                 dur_ms = max(40, int(round(chunk["duration"] / 10000.0)))
                 word_events.append(
-                    {
-                        "text": chunk["text"],
-                        "startMs": start_ms,
-                        "endMs": start_ms + dur_ms,
-                    }
+                    {"text": chunk["text"], "startMs": start_ms, "endMs": start_ms + dur_ms}
                 )
             elif ctype == "SentenceBoundary":
                 start_ms = int(round(chunk["offset"] / 10000.0))
                 dur_ms = max(100, int(round(chunk["duration"] / 10000.0)))
                 sentence_events.append(
-                    {
-                        "text": chunk["text"],
-                        "startMs": start_ms,
-                        "endMs": start_ms + dur_ms,
-                    }
+                    {"text": chunk["text"], "startMs": start_ms, "endMs": start_ms + dur_ms}
                 )
     return word_events, sentence_events
 
 
-def synth_kokoro_tts(text: str, out_wav: Path, voice: str = "af_heart") -> None:
-    """Optional offline TTS via kokoro-onnx if installed + model cached."""
-    import soundfile as sf  # type: ignore
-    from kokoro_onnx import Kokoro  # type: ignore
+def synth_elevenlabs_tts(text: str, voice_id: str, out_mp3: Path) -> list[dict[str, Any]]:
+    """Optional paid ElevenLabs adapter using ELEVENLABS_API_KEY env var."""
+    api_key = os.environ.get("ELEVENLABS_API_KEY")
+    if not api_key:
+        raise RuntimeError("ELEVENLABS_API_KEY is not set.")
+    vid = voice_id if len(voice_id) >= 12 and voice_id.isalnum() else "pNInz6obpgDQGcFmaJgB"
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{vid}/with-timestamps"
+    payload = json.dumps(
+        {
+            "text": text,
+            "model_id": "eleven_multilingual_v2",
+            "voice_settings": {"stability": 0.45, "similarity_boost": 0.78, "style": 0.35},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "xi-api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
 
-    cache_dir = Path.home() / ".cache" / "video-explainer" / "kokoro"
-    model_path = cache_dir / "kokoro-v1.0.onnx"
-    voices_path = cache_dir / "voices-v1.0.bin"
-    if not model_path.exists() or not voices_path.exists():
-        raise FileNotFoundError(
-            f"Kokoro models not found in {cache_dir}. Download kokoro-v1.0.onnx and voices-v1.0.bin there."
+    audio_b64 = data["audio_base64"]
+    out_mp3.write_bytes(base64.b64decode(audio_b64))
+
+    align = data.get("alignment") or {}
+    chars = align.get("characters", [])
+    starts = align.get("character_start_times_seconds", [])
+    ends = align.get("character_end_times_seconds", [])
+    words: list[dict[str, Any]] = []
+    cur = ""
+    cur_s = None
+    cur_e = 0.0
+    for ch, s_t, e_t in zip(chars, starts, ends):
+        if ch.isspace():
+            if cur:
+                words.append(
+                    {
+                        "text": cur,
+                        "startMs": int(round(cur_s * 1000.0)),
+                        "endMs": int(round(cur_e * 1000.0)),
+                    }
+                )
+                cur = ""
+                cur_s = None
+        else:
+            if cur_s is None:
+                cur_s = s_t
+            cur += ch
+            cur_e = e_t
+    if cur and cur_s is not None:
+        words.append(
+            {
+                "text": cur,
+                "startMs": int(round(cur_s * 1000.0)),
+                "endMs": int(round(cur_e * 1000.0)),
+            }
         )
-    kokoro = Kokoro(str(model_path), str(voices_path))
-    samples, sample_rate = kokoro.create(text, voice=voice, speed=1.0, lang="en-us")
-    sf.write(str(out_wav), samples, sample_rate)
-
-
-def synth_espeak_fallback(text: str, out_wav: Path) -> None:
-    espeak = shutil.which("espeak-ng") or shutil.which("espeak")
-    if not espeak:
-        raise RuntimeError("Neither edge-tts, kokoro-onnx, nor espeak-ng is available.")
-    subprocess.run([espeak, "-w", str(out_wav), text], check=True)
+    return words
 
 
 def synthesize_scene(
@@ -178,68 +444,74 @@ def synthesize_scene(
     voice: str,
     rate: str,
     engine: str,
+    kokoro_session: KokoroSession | None,
     scene_audio_raw: Path,
     scene_wav_48k: Path,
 ) -> tuple[list[dict[str, Any]], int, str]:
-    used_engine = engine
-    word_events: list[dict[str, Any]] = []
-    sentence_events: list[dict[str, Any]] = []
+    used_engine = ""
+    aligned: list[dict[str, Any]] = []
 
-    if engine in ("auto", "edge"):
+    if engine == "elevenlabs":
+        raw_mp3 = scene_audio_raw.with_suffix(".mp3")
+        raw_words = synth_elevenlabs_tts(text, voice, raw_mp3)
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(raw_mp3), "-ar", "48000", "-ac", "2", str(scene_wav_48k)],
+            capture_output=True,
+            check=True,
+        )
+        speech_ms = get_audio_duration_ms(scene_wav_48k)
+        aligned = (
+            align_punctuation(raw_words, text)
+            if raw_words
+            else distribute_words_proportionally(text, 40, max(160, speech_ms - 60))
+        )
+        used_engine = "elevenlabs"
+
+    if not used_engine and engine in ("auto", "kokoro") and kokoro_session is not None:
         try:
-            word_events, sentence_events = asyncio.run(
-                synth_edge_tts(text=text, voice=voice, rate=rate, out_mp3=scene_audio_raw)
+            raw_wav = scene_audio_raw.with_suffix(".raw.wav")
+            aligned, speech_ms = kokoro_session.synthesize(text, voice, rate, raw_wav)
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(raw_wav), "-ar", "48000", "-ac", "2", str(scene_wav_48k)],
+                capture_output=True,
+                check=True,
             )
-            used_engine = "edge"
-        except Exception as exc:
-            if engine == "edge":
-                raise RuntimeError(f"edge-tts failed: {exc}") from exc
-            print(f"Warning: edge-tts failed ({exc}); trying offline fallback...", file=sys.stderr)
-
-    if used_engine != "edge":
-        try:
-            synth_kokoro_tts(text=text, out_wav=scene_audio_raw)
+            speech_ms = get_audio_duration_ms(scene_wav_48k)
             used_engine = "kokoro"
-        except Exception as k_exc:
+        except Exception as exc:
             if engine == "kokoro":
-                raise RuntimeError(f"kokoro-onnx failed: {k_exc}") from k_exc
-            synth_espeak_fallback(text=text, out_wav=scene_audio_raw)
-            used_engine = "espeak"
+                raise RuntimeError(f"Kokoro TTS failed: {exc}") from exc
+            print(f"Warning: Kokoro TTS failed ({exc}); falling back to edge-tts...", file=sys.stderr)
 
-    # Normalize each scene clip to 48kHz stereo WAV
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(scene_audio_raw),
-            "-ar",
-            "48000",
-            "-ac",
-            "2",
-            str(scene_wav_48k),
-        ],
-        capture_output=True,
-        check=True,
-    )
-    speech_ms = get_audio_duration_ms(scene_wav_48k)
+    if not used_engine and engine in ("auto", "edge"):
+        raw_mp3 = scene_audio_raw.with_suffix(".mp3")
+        word_events, sentence_events = asyncio.run(
+            synth_edge_tts(text=text, voice=voice, rate=rate, out_mp3=raw_mp3)
+        )
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(raw_mp3), "-ar", "48000", "-ac", "2", str(scene_wav_48k)],
+            capture_output=True,
+            check=True,
+        )
+        speech_ms = get_audio_duration_ms(scene_wav_48k)
+        if word_events:
+            aligned = align_punctuation(word_events, text)
+        elif sentence_events:
+            aligned = []
+            for s in sentence_events:
+                aligned.extend(distribute_words_proportionally(s["text"], s["startMs"], s["endMs"]))
+            aligned = align_punctuation(aligned, text)
+        else:
+            aligned = distribute_words_proportionally(text, 40, max(160, speech_ms - 60))
+        used_engine = "edge"
 
-    if word_events:
-        aligned = align_punctuation(word_events, text)
-    elif sentence_events:
-        aligned = []
-        for s in sentence_events:
-            aligned.extend(distribute_words_proportionally(s["text"], s["startMs"], s["endMs"]))
-        aligned = align_punctuation(aligned, text)
-    else:
-        lead_pad = min(80, speech_ms // 10)
-        tail_pad = min(100, speech_ms // 10)
-        aligned = distribute_words_proportionally(text, lead_pad, max(lead_pad + 100, speech_ms - tail_pad))
+    if not used_engine:
+        raise RuntimeError("No TTS engine succeeded (Kokoro / Edge / ElevenLabs).")
 
     # Clamp word timings strictly within [0, speech_ms] and monotonic
     prev_start = 0
     for w in aligned:
-        s = max(prev_start, min(speech_ms - 30, int(w["startMs"])))
+        s = max(prev_start, min(max(0, speech_ms - 30), int(w["startMs"])))
         e = max(s + 30, min(speech_ms, int(w["endMs"])))
         w["startMs"] = s
         w["endMs"] = e
@@ -306,7 +578,7 @@ def build_srt(words: list[dict[str, Any]]) -> str:
         gap_ms = (w["startMs"] - cur[-1]["endMs"]) if cur else 0
         span_ms = (w["endMs"] - cur[0]["startMs"]) if cur else 0
 
-        if cur and (projected > 74 or len(cur) >= 12 or gap_ms > 550 or span_ms > 3800):
+        if cur and (projected > 64 or len(cur) >= 9 or gap_ms > 500 or span_ms > 3200):
             blocks.append(cur)
             cur = [w]
             cur_chars = len(txt)
@@ -325,16 +597,15 @@ def build_srt(words: list[dict[str, Any]]) -> str:
             end_ms = min(end_ms, blocks[idx][0]["startMs"] - 20)
         end_ms = max(start_ms + 200, end_ms)
 
-        # Balance into max 2 lines (~42 chars)
         joined = " ".join(x["text"].strip() for x in blk)
-        if len(joined) > 40 and len(blk) >= 4:
+        if len(joined) > 38 and len(blk) >= 4:
             best_split = len(blk) // 2
             best_diff = 10**9
             for split in range(1, len(blk)):
                 l1 = " ".join(x["text"].strip() for x in blk[:split])
                 l2 = " ".join(x["text"].strip() for x in blk[split:])
                 diff = abs(len(l1) - len(l2))
-                if len(l1) <= 44 and len(l2) <= 44 and diff < best_diff:
+                if len(l1) <= 42 and len(l2) <= 42 and diff < best_diff:
                     best_diff = diff
                     best_split = split
             line1 = " ".join(x["text"].strip() for x in blk[:best_split])
@@ -376,26 +647,26 @@ def resolve_sfx_list(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Synthesize audio-first narration & word timings.")
+    parser = argparse.ArgumentParser(description="Synthesize expressive narration & word timings.")
     parser.add_argument("--storyboard", required=True, help="Path to storyboard.json")
     parser.add_argument("--out-dir", required=True, help="Directory for audio & timing artifacts")
     parser.add_argument(
         "--engine",
-        choices=["auto", "edge", "kokoro"],
+        choices=["auto", "kokoro", "edge", "elevenlabs"],
         default="auto",
-        help="TTS engine (default: auto)",
+        help="TTS engine (default: auto -> Kokoro-82M first, fallback edge)",
     )
     parser.add_argument(
         "--voice",
         default=None,
-        help="Override voice (default: storyboard.voice or en-US-AndrewMultilingualNeural)",
+        help="Voice preset (kurzgesagt, warm-storyteller, bold-cinematic), Kokoro blend, or voice ID",
     )
     parser.add_argument("--rate", default="+0%", help='Speaking rate adjustment, e.g. "+5%%"')
     parser.add_argument(
         "--pause-ms",
         type=int,
-        default=450,
-        help="Pause between scenes in ms (default: 450)",
+        default=360,
+        help="Pause between scenes in ms (default: 360)",
     )
     args = parser.parse_args()
 
@@ -413,8 +684,17 @@ def main() -> int:
     title = str(sb.get("title", "Explainer Video"))
     slug = str(sb.get("slug") or slugify(title))
     fps = int(sb.get("fps", 30))
-    voice = args.voice or str(sb.get("voice") or "en-US-AndrewMultilingualNeural")
+    voice = args.voice or str(sb.get("voice") or "kurzgesagt")
     rate = str(sb.get("rate") or args.rate)
+
+    kokoro_session: KokoroSession | None = None
+    if args.engine in ("auto", "kokoro"):
+        try:
+            kokoro_session = KokoroSession()
+        except Exception as exc:
+            if args.engine == "kokoro":
+                raise
+            print(f"Note: Kokoro unavailable ({exc}); using edge-tts fallback.", file=sys.stderr)
 
     concat_parts: list[Path] = []
     manifest_scenes: list[dict[str, Any]] = []
@@ -431,7 +711,7 @@ def main() -> int:
         if not narration:
             raise ValueError(f"Scene '{sc_id}' has empty narration.")
 
-        raw_file = scenes_audio_dir / f"scene_{idx:02d}_{sc_id}.mp3"
+        raw_stub = scenes_audio_dir / f"scene_{idx:02d}_{sc_id}"
         wav_file = scenes_audio_dir / f"scene_{idx:02d}_{sc_id}.wav"
 
         local_words, speech_ms, eng = synthesize_scene(
@@ -439,13 +719,13 @@ def main() -> int:
             voice=voice,
             rate=rate,
             engine=args.engine,
-            scene_audio_raw=raw_file,
+            kokoro_session=kokoro_session,
+            scene_audio_raw=raw_stub,
             scene_wav_48k=wav_file,
         )
         used_engines.add(eng)
         concat_parts.append(wav_file)
 
-        # Trailing silence pad (longer after final scene for clean end card)
         is_last = idx == len(scenes_in) - 1
         pad_ms = 900 if is_last else max(0, args.pause_ms)
         if pad_ms > 0:
@@ -474,7 +754,6 @@ def main() -> int:
             global_words.append(entry)
             all_words.append(entry)
 
-            # @remotion/captions Caption[] format: prefix every word after the first with a leading space
             cap_text = w["text"].strip() if len(captions) == 0 else f" {w['text'].strip()}"
             captions.append(
                 {
@@ -503,7 +782,7 @@ def main() -> int:
                 "durationMs": scene_duration_ms,
                 "speechDurationMs": speech_ms,
                 "startFrame": start_frame,
-                "durationFrames": 0,  # filled cleanly below so frames tile with zero gaps
+                "durationFrames": 0,
                 "words": global_words,
                 "resolvedSfx": resolved_sfx,
             }
@@ -515,7 +794,6 @@ def main() -> int:
     actual_total_ms = get_audio_duration_ms(narration_wav)
     total_frames = max(1, int(math.ceil((actual_total_ms / 1000.0) * fps)))
 
-    # Ensure scene startFrame + durationFrames tile [0, total_frames) contiguously
     for i, sc in enumerate(manifest_scenes):
         next_start = manifest_scenes[i + 1]["startFrame"] if i + 1 < len(manifest_scenes) else total_frames
         sc["durationFrames"] = max(1, next_start - sc["startFrame"])
@@ -553,6 +831,7 @@ def main() -> int:
                 "totalFrames": total_frames,
                 "wordCount": len(all_words),
                 "enginesUsed": sorted(used_engines),
+                "voice": voice,
             },
             indent=2,
         )

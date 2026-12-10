@@ -1,43 +1,44 @@
 ---
 name: video-explainer
 description: >-
-  Turn any topic into a 60–120 second narrated explainer video with modern
-  editorial motion graphics, live SVG and Rough.js dynamic drawings, active-word
-  captions, and procedural sound design — with zero API billing. Use when the
-  user asks to create an explainer video, how-it-works video, concept walkthrough,
-  animated STEM or product explainer, or narrated 16:9 / 9:16 video from a
-  topic or brief.
+  Turn any topic into a 60–120 second narrated explainer video with Kurzgesagt-inspired
+  full-bleed vector illustrations, dynamic camera motion, expressive animated actors,
+  frameless minimal subtitles, expressive Kokoro-82M British storyteller narration,
+  and procedural synth sound design — with zero API billing. Use when the user asks
+  to create an explainer video, how-it-works video, concept walkthrough, animated STEM
+  or product explainer, or narrated 16:9 / 9:16 video from a topic or brief.
 ---
 
 # VideoExplainer
 
-Produce a studio-grade **60–120s** narrated explainer video (`.mp4` + `.srt`) from any topic using **zero paid APIs** (`edge-tts` or offline `kokoro-onnx` for narration + word boundaries, NumPy/FFmpeg for procedural SFX and `-14 LUFS` auto-ducked audio, and Remotion + `@remotion/paths` + `roughjs` + `@remotion/captions` for deterministic motion graphics and dynamic drawings).
+Turn any topic into a joyful, wonder-filled **60–120s** illustrated cinema explainer (`.mp4` + `.srt`) using **zero paid APIs** (`Kokoro-82M` storyteller blends + local `faster-whisper` word alignment, NumPy/FFmpeg Kurzgesagt-style synth soundtrack, and Remotion full-bleed `CinemaStage` animation).
+
+## Core Visual Rule: Illustrated Cinema — NEVER PowerPoint
+
+Reject slide-deck structure completely:
+- **NO** top header pills, slide numbers (`01 / 06`), progress bars, numbered section titles (`1. Gravity vs Fusion`), bullet cards, or engineering grid lines.
+- **YES** edge-to-edge full-bleed illustrated worlds (`CinemaStage`), continuous virtual camera motion (zoom, pan, impact shake, supernova flash), multi-plane floating bokeh & 4-point diamond sparkles (`AtmosphereLayer`), expressive blinking characters (`ExpressiveFace`, `KurzgesagtAstronaut`, `KurzgesagtSpaceship`), bold flat-vector color bands, rare frameless `WowCallout` hero typography, and frameless minimal bottom subtitles (`CinemaCaptions`).
 
 ## Environment Bootstrap
 
-Run once per machine (idempotent; caches `node_modules` and Python venv under `~/.cache/video-explainer` so the skill directory stays lightweight):
+Run once per machine (idempotent; installs `ffmpeg`, `espeak-ng`, Python venv with `kokoro-onnx`, `faster-whisper`, `edge-tts`, Kokoro-82M weights, and cached Remotion runtime under `~/.cache/video-explainer`):
 
 ```bash
 bash ./scripts/setup.sh
 ```
 
-Always create new video projects in a working directory outside this skill folder (for example `/home/antigravity/video-projects/<slug>` or `./video-projects/<slug>`), never inside the skill directory itself.
+Always create new video projects outside this skill directory (for example `/home/antigravity/video-projects/<slug>`).
 
 ---
 
 ## 6-Stage Pipeline
 
-### Stage 1 — Narrative Architecture & Storyboard
+### Stage 1 — Wonder-First Narrative & Storyboard
 
-Read [storytelling-and-pacing.md](./references/storytelling-and-pacing.md) before drafting. Lock three things first:
-1. **One core thesis** (one sentence the viewer can repeat afterward).
-2. **One visual metaphor** carried consistently across scenes.
-3. **Word budget:** **150–260 spoken words** across **5–7 scenes** (~10–20s per scene) to land cleanly in **60–120 seconds**.
-
-Choose a theme matched to topic tone:
-- `editorial-paper` — light warm-paper editorial (economics, business, everyday tech, culture)
-- `midnight-slate` — deep slate/navy luminous diagrams (space, physics, AI, security, systems)
-- `studio-warm` — warm dark charcoal/amber studio (design, history, storytelling)
+Read [storytelling-and-pacing.md](./references/storytelling-and-pacing.md) first. Cut dry textbook sub-topics; build around **awe, vivid scale comparisons, and playful metaphors**:
+1. **One jaw-dropping hook** in the first 5 seconds.
+2. **Simple human-scale analogies** (*size of a city*, *cosmic pressure cooker*, *light trapped forever*).
+3. **Word budget:** **160–225 spoken words** across **5–6 cinematic beats** (~70–95s total).
 
 Author `storyboard.json` in the project directory:
 
@@ -45,17 +46,17 @@ Author `storyboard.json` in the project directory:
 {
   "title": "Topic Title",
   "slug": "topic-slug",
-  "theme": "midnight-slate",
+  "theme": "kurzgesagt-cosmos",
   "aspectRatio": "16:9",
   "fps": 30,
-  "voice": "en-US-AndrewMultilingualNeural",
+  "voice": "kurzgesagt",
   "scenes": [
     {
       "id": "hook",
       "chapter": "The Hook",
-      "narration": "Crisp spoken lines written for the ear...",
-      "sfx": [{ "onWord": "keyword", "type": "whoosh" }],
-      "visualNotes": "What the motion graphics & dynamic drawing illustrate"
+      "narration": "Conversational, wonder-filled narration written for the ear...",
+      "sfx": [{ "onWord": "crushing", "type": "impact" }],
+      "visualNotes": "Full-bleed Kurzgesagt scene + camera move + animated foreground actors"
     }
   ]
 }
@@ -63,12 +64,12 @@ Author `storyboard.json` in the project directory:
 
 ### Stage 2 — Script & Storyboard Checkpoint (Skippable)
 
-- **Default:** Present a compact scene-by-scene table (Scene, Duration target, Spoken Narration, Key Visual / Drawing) and pause for user sign-off before rendering.
-- **Skip automatically** if the user explicitly asks for one-shot / autonomous generation or has already supplied an approved script.
+- **Default:** Show a compact scene-by-scene table (Beat, Narration, Visual Metaphor / Camera Move) for approval before rendering.
+- **Skip automatically** when the user asks for one-shot generation or already approved the direction.
 
-### Stage 3 — Audio-First Synthesis & Word Timestamps
+### Stage 3 — Expressive Kokoro Voiceover & Whisper Alignment
 
-Synthesize narration **before** coding scenes so every animation cue locks onto measured spoken words (zero audio/visual drift):
+Synthesize narration **before** scene coding so animations snap onto exact spoken words:
 
 ```bash
 ~/.cache/video-explainer/venv/bin/python ./scripts/synthesize_audio.py \
@@ -76,46 +77,30 @@ Synthesize narration **before** coding scenes so every animation cue locks onto 
   --out-dir <project>/audio
 ```
 
-Outputs:
-- `audio/narration.wav` (48kHz stereo concatenated narration with clean scene pauses)
-- `audio/timing_manifest.json` (per-scene `startFrame`, `durationFrames`, `words[].localStartFrame`, resolved SFX frames)
-- `audio/captions.json` (`@remotion/captions` `Caption[]` tokens with whitespace preserved)
-- `audio/<slug>.srt` (balanced 1–2 line SubRip subtitles)
+Default `--engine auto` uses **Kokoro-82M** with preset `kurzgesagt` (`bm_fable:0.55+bm_george:0.45`, British storyteller blend) aligned via local `faster-whisper` (`tiny.en`), with `edge-tts` fallback and optional `--engine elevenlabs` (`ELEVENLABS_API_KEY`).
 
-### Stage 4 — Procedural Sound Design & Mastering
-
-Generate subtle procedural SFX (`whoosh`, `pop`, `draw`, `chime`, `impact`) and an optional auto-ducked ambient pad (`soft`, `cosmic`, or `none`) normalized to `-14 LUFS`:
+### Stage 4 — Kurzgesagt Synth Bed & Procedural SFX
 
 ```bash
 ~/.cache/video-explainer/venv/bin/python ./scripts/build_soundtrack.py \
   --narration <project>/audio/narration.wav \
   --manifest <project>/audio/timing_manifest.json \
   --out-dir <project>/audio \
-  --ambient cosmic
+  --ambient kurzgesagt
 ```
 
-### Stage 5 — Remotion Scene Authoring
+### Stage 5 — Hybrid Illustrated Cinema Authoring
 
-1. Scaffold the project from `./templates/remotion-starter/` into `<project>/`:
-   - Symlink `~/.cache/video-explainer/remotion-runtime/node_modules` -> `<project>/node_modules`.
-   - Copy `audio/master_audio.mp3` -> `<project>/public/master_audio.mp3`.
-   - Copy `audio/timing_manifest.json` and `audio/captions.json` -> `<project>/src/data/`.
-2. Read [motion-and-drawing-kit.md](./references/motion-and-drawing-kit.md) and build dedicated scene components in `<project>/src/scenes/` using the starter primitives (`SceneFrame`, `DrawPath`, `RoughSketch`, `KineticTitle`, `AnimatedStat`, `AnimatedChart`, `FlowDiagram`, `WordCaptions`) plus custom topic-specific SVGs.
-3. **Sync rules:**
-   - Use sequential `<Sequence from={scene.startFrame} durationInFrames={scene.durationFrames}>` (never overlapping `TransitionSeries` that shorten duration and desync audio).
-   - Anchor visual beats with `findWordFrame(scene, "keyword", fallbackFrame)`.
-   - Keep all primary visuals strictly inside `SceneFrame`'s safe stage so top header pills and bottom captions never collide.
-   - Support both `16:9` (1920×1080) and `9:16` (1080×1920) via `useVideoConfig().width < 1200`.
+1. Scaffold `<project>/` from `./templates/remotion-starter/`, symlink `~/.cache/video-explainer/remotion-runtime/node_modules` -> `<project>/node_modules`, copy `audio/master_audio.mp3` -> `<project>/public/master_audio.mp3`, and copy `timing_manifest.json` + `captions.json` -> `<project>/src/data/`.
+2. **Scene Art Backdrops:** When your host agent has image generation (e.g., `generate_image`), create 5–6 cohesive full-bleed `16:9` flat-vector Kurzgesagt backdrop worlds (**strictly NO text, NO letters, NO UI, NO borders, clear focal zone**), inspect them visually, optimize to `public/scenes/scene1.jpg`..`scene6.jpg`, and pass `backdropSrc="scenes/scene1.jpg"` into `<CinemaStage />`. *(On CLI-only agents without image generation, build multi-layered SVG gradient nebula worlds directly inside `CinemaStage`.)*
+3. Read [motion-and-drawing-kit.md](./references/motion-and-drawing-kit.md) and animate live foreground actors (`KurzgesagtActors`, `DrawPath`, `AtmosphereLayer`, `WowCallout`) synced to `findWordFrame(scene, "keyword", fallback)` with frameless `<CinemaCaptions />` and sequential `<Sequence>` timing.
 
 ### Stage 6 — 2-Gate QA & Export
 
-Read [visual-qa-checklist.md](./references/visual-qa-checklist.md) and run both gates before delivering:
+Read [visual-qa-checklist.md](./references/visual-qa-checklist.md):
 
-1. **Typecheck:**
-   ```bash
-   npx tsc --noEmit
-   ```
-2. **Gate 1 (Contact Sheet + Vision Inspection):**
+1. `npx tsc --noEmit`
+2. **Gate 1 (Contact Sheet + PowerPoint Smell Test):**
    ```bash
    ~/.cache/video-explainer/venv/bin/python ./scripts/qa_inspect.py contact-sheet \
      --project <project> \
@@ -123,13 +108,11 @@ Read [visual-qa-checklist.md](./references/visual-qa-checklist.md) and run both 
      --manifest <project>/src/data/timing_manifest.json \
      --out <project>/qa_contact_sheet.png
    ```
-   Inspect `qa_contact_sheet.png` visually for overlapping labels, clipped SVGs, caption collisions, or empty frames. Fix any issue and re-generate the contact sheet until clean. (Also spot-check a couple of `9x16` stills if vertical output is enabled.)
+   Inspect `qa_contact_sheet.png` visually (plus `9x16` stills if enabled) to confirm full-bleed art, zero slide chrome, lively visual motion, and crisp subtitle legibility.
 3. **Final Render:**
    ```bash
    npx remotion render <Composition16x9> <project>/out/<slug>.mp4 \
-     --concurrency=2 \
-     --x264-preset=veryfast \
-     --codec=h264
+     --concurrency=2 --x264-preset=veryfast --codec=h264
    ```
 4. **Gate 2 (Mechanical MP4 Audit):**
    ```bash
@@ -138,4 +121,4 @@ Read [visual-qa-checklist.md](./references/visual-qa-checklist.md) and run both 
      --manifest <project>/src/data/timing_manifest.json \
      --out <project>/qa_report.json
    ```
-   Confirm `"passed": true` (resolution, FPS, sync within 350ms, zero black/freeze segments, loudness near `-14 LUFS`).
+   Confirm `"passed": true`.

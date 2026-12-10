@@ -1,28 +1,30 @@
-# Storytelling & Pacing Guide
+# Storytelling & Pacing Guide (Kurzgesagt Wonder-First Standard)
 
-An effective 60–120 second explainer is a crisp visual argument, not a slideshow of bullet points.
+An unforgettable 60–90 second explainer makes a viewer say *"Wait—seriously?!"* not *"I feel like I'm sitting in a lecture."*
 
-## Narrative Arc (5–7 Scenes)
+## Core Storytelling Principles
 
-| Stage | Target Share | Purpose | Viewer Takeaway |
-| :--- | :--- | :--- | :--- |
-| 1. Hook / Paradox | ~12–15% | Open with a concrete paradox, contrast, or vivid stake | *"Wait — why does that happen?"* |
-| 2. Setup / Force | ~18–22% | Establish the baseline or competing forces | *"I see the setup."* |
-| 3. Turning Point | ~18–22% | Introduce the bottleneck, limit, or disruption | *"That breaks the balance."* |
-| 4. Mechanism | ~22–28% | Animate the core process step by step | *"Now I understand how it works."* |
-| 5. Consequence / Peak | ~12–16% | Show the dramatic result or tangible scale | *"That's the payoff."* |
-| 6. Takeaway Formula | ~10–12% | Distill into a 3-step visual summary & clean close | *"I can explain this to someone else."* |
+1. **Prioritize Wonder & Fun Over Textbook Completeness:**
+   - If a sub-mechanism feels like a chemistry or engineering textbook detour (e.g., element-by-element fusion ladders or equations), **cut it**. Replace dry jargon with a vivid analogy or staggering scale contrast.
+   - Make complex ideas intuitively obvious through **visual metaphors** (*a cosmic pressure cooker*, *crushing a giant star into a single city*, *time slowing to a crawl*, *a waterfall faster than light*).
+2. **Write for Emotion & Momentum:**
+   - Use playful, conversational phrasing (*"Sounds impossible, right?"*, *"Faster than you can blink..."*, *"Wildly enough..."*).
+   - Give abstract objects personality (`ExpressiveFace` reacting calmly, then worried, then wide-eyed in awe).
+   - End on an uplifting or mind-expanding cosmic twist so the video feels complete and memorable.
 
-## Spoken Script Rules
+## Cinematic Beat Arc (5–6 Scenes, 160–225 Words)
 
-- **Word Budget:** Target **150–260 words** (~140–155 words/minute conversational pace plus 450ms natural pauses between scenes).
-- **Write for the Ear:** Use short, concrete sentences (8–18 words). Avoid parenthetical clauses, nested jargon, and bullet lists read verbatim.
-- **One Metaphor:** Choose a single visual analogy (e.g., *a tug-of-war*, *a dam*, *an onion*) and reuse it rather than switching metaphors mid-video.
-- **Visual-Verbal Sync:** Place at least 1 explicit `sfx` cue per scene on an action verb or number (`"crush"`, `"snaps"`, `"zero"`, `"horizon"`) so the soundtrack and visual animation snap together.
-- **Pronunciation Hints:** Spell out awkward symbols in narration (`"20 times"` instead of `"20x"` if TTS stumbles, or `"twenty-five percent"`). Keep numbers concise.
+| Beat | Share | Emotional Job |
+| :--- | :--- | :--- |
+| 1. Jaw-Drop Hook | ~15% | Vivid impossible-sounding scale contrast + immediate visual payoff |
+| 2. Playful Setup | ~18% | Relatable metaphor (*pressure cooker*, *tug-of-war*) with expressive actors |
+| 3. Turning Point | ~14% | Sudden disruption — the fire goes out, tension tightens (`zoomIn`) |
+| 4. Visceral Climax | ~22% | Flash, camera shake, huge explosion / transformation + rare `WowCallout` |
+| 5. Mind-Bending Payoff | ~18% | Show the bizarre rule in action (warped space, trapped light, slowed clock) |
+| 6. Goosebump Twist | ~13% | Connect back to Earth, life, or the viewer with an awe-inspiring pull-back |
 
-## Motion Rhythm
+## Pacing & Camera Rhythm
 
-- **Opening 1.5s:** Start drawing or moving by frame 6 (`0.2s`); never leave a static title card sitting motionless for 3 seconds.
-- **Hold Key Moments:** Let labels and finished drawings settle for ~0.8–1.5s while the narration finishes its point before cutting.
-- **Vary Layouts:** Alternate between split 2-column compositions (copy left, dynamic SVG right), centered hero diagrams, chart comparisons, and 3-card flow summaries so consecutive scenes feel fresh.
+- **Move on Frame 1:** Actors drift, blink, pulse, and camera zooms continuously (`zoomFrom={1.0}` to `zoomTo={1.08}`). Never freeze an image still.
+- **No Slide Chrome:** Never render slide titles, subtitles under titles, numbered headers, or card borders. Let the narrator speak the concept while visuals *enact* it.
+- **Rare Oversized Callouts:** At most 1–2 short hero phrases (`"20× OUR SUN"`, `"BRIGHTER THAN A GALAXY"`) across the whole video — frameless, floating cleanly in negative space.

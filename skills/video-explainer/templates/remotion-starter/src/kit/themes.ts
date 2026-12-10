@@ -12,6 +12,8 @@ export interface VideoTheme {
   accent: string;
   accentSecondary: string;
   accentWarm: string;
+  coral: string;
+  violet: string;
   stroke: string;
   grid: string;
   captionBg: string;
@@ -23,6 +25,52 @@ export interface VideoTheme {
 }
 
 export const THEMES: Record<ThemeName, VideoTheme> = {
+  "kurzgesagt-cosmos": {
+    name: "kurzgesagt-cosmos",
+    isDark: true,
+    bg: "#0A0620",
+    bgSecondary: "#180C3D",
+    surface: "rgba(22, 12, 54, 0.85)",
+    surfaceBorder: "rgba(0, 229, 255, 0.25)",
+    text: "#FFFFFF",
+    textMuted: "#C4B5FD",
+    accent: "#00E5FF",
+    accentSecondary: "#FF4D8D",
+    accentWarm: "#FFD166",
+    coral: "#FF6B4A",
+    violet: "#7C3AED",
+    stroke: "#F8FAFC",
+    grid: "rgba(167, 139, 250, 0.07)",
+    captionBg: "rgba(10, 6, 32, 0.0)",
+    captionText: "#FFFFFF",
+    captionHighlight: "#FFE066",
+    fontDisplay: "Space Grotesk, Inter, Liberation Sans, DejaVu Sans, system-ui, sans-serif",
+    fontBody: "Inter, Liberation Sans, DejaVu Sans, system-ui, sans-serif",
+    fontMono: "JetBrains Mono, DejaVu Sans Mono, monospace",
+  },
+  "kurzgesagt-bio": {
+    name: "kurzgesagt-bio",
+    isDark: true,
+    bg: "#041822",
+    bgSecondary: "#0A2B3C",
+    surface: "rgba(8, 36, 52, 0.85)",
+    surfaceBorder: "rgba(56, 189, 248, 0.26)",
+    text: "#FFFFFF",
+    textMuted: "#99F6E4",
+    accent: "#22D3EE",
+    accentSecondary: "#FB7185",
+    accentWarm: "#FBBF24",
+    coral: "#FF6B6B",
+    violet: "#A855F7",
+    stroke: "#F0FDFA",
+    grid: "rgba(45, 212, 191, 0.06)",
+    captionBg: "rgba(4, 24, 34, 0.0)",
+    captionText: "#FFFFFF",
+    captionHighlight: "#FFE066",
+    fontDisplay: "Space Grotesk, Inter, Liberation Sans, DejaVu Sans, system-ui, sans-serif",
+    fontBody: "Inter, Liberation Sans, DejaVu Sans, system-ui, sans-serif",
+    fontMono: "JetBrains Mono, DejaVu Sans Mono, monospace",
+  },
   "editorial-paper": {
     name: "editorial-paper",
     isDark: false,
@@ -35,13 +83,15 @@ export const THEMES: Record<ThemeName, VideoTheme> = {
     accent: "#1D4ED8",
     accentSecondary: "#0F766E",
     accentWarm: "#D97706",
+    coral: "#E11D48",
+    violet: "#6D28D9",
     stroke: "#1E293B",
     grid: "rgba(18, 24, 38, 0.06)",
     captionBg: "rgba(15, 23, 42, 0.88)",
     captionText: "#F8FAFC",
     captionHighlight: "#FBBF24",
-    fontDisplay: "Space Grotesk, Inter, system-ui, sans-serif",
-    fontBody: "Inter, system-ui, sans-serif",
+    fontDisplay: "Space Grotesk, Inter, Liberation Sans, system-ui, sans-serif",
+    fontBody: "Inter, Liberation Sans, system-ui, sans-serif",
     fontMono: "JetBrains Mono, monospace",
   },
   "midnight-slate": {
@@ -56,13 +106,15 @@ export const THEMES: Record<ThemeName, VideoTheme> = {
     accent: "#38BDF8",
     accentSecondary: "#A78BFA",
     accentWarm: "#F59E0B",
+    coral: "#F97316",
+    violet: "#8B5CF6",
     stroke: "#E2E8F0",
     grid: "rgba(148, 163, 184, 0.08)",
     captionBg: "rgba(9, 13, 22, 0.90)",
     captionText: "#F1F5F9",
     captionHighlight: "#FBBF24",
-    fontDisplay: "Space Grotesk, Inter, system-ui, sans-serif",
-    fontBody: "Inter, system-ui, sans-serif",
+    fontDisplay: "Space Grotesk, Inter, Liberation Sans, system-ui, sans-serif",
+    fontBody: "Inter, Liberation Sans, system-ui, sans-serif",
     fontMono: "JetBrains Mono, monospace",
   },
   "studio-warm": {
@@ -77,17 +129,19 @@ export const THEMES: Record<ThemeName, VideoTheme> = {
     accent: "#F97316",
     accentSecondary: "#14B8A6",
     accentWarm: "#FACC15",
+    coral: "#FB7185",
+    violet: "#C084FC",
     stroke: "#F5E6D3",
     grid: "rgba(245, 222, 195, 0.07)",
     captionBg: "rgba(20, 16, 14, 0.90)",
     captionText: "#FAF5EE",
     captionHighlight: "#FB923C",
-    fontDisplay: "Space Grotesk, Inter, system-ui, sans-serif",
-    fontBody: "Inter, system-ui, sans-serif",
+    fontDisplay: "Space Grotesk, Inter, Liberation Sans, system-ui, sans-serif",
+    fontBody: "Inter, Liberation Sans, system-ui, sans-serif",
     fontMono: "JetBrains Mono, monospace",
   },
 };
 
-export function getTheme(name: ThemeName = "editorial-paper"): VideoTheme {
-  return THEMES[name] ?? THEMES["editorial-paper"];
+export function getTheme(name: ThemeName = "kurzgesagt-cosmos"): VideoTheme {
+  return THEMES[name] ?? THEMES["kurzgesagt-cosmos"];
 }

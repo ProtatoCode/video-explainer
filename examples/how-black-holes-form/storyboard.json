@@ -1,74 +1,73 @@
 {
   "title": "How Black Holes Form",
-  "slug": "how-black-holes-form",
-  "theme": "midnight-slate",
+  "slug": "how-black-holes-form-v2",
+  "theme": "kurzgesagt-cosmos",
   "aspectRatio": "16:9",
   "fps": 30,
-  "voice": "en-US-AndrewMultilingualNeural",
+  "voice": "kurzgesagt",
   "scenes": [
     {
       "id": "hook",
-      "chapter": "The Cosmic Paradox",
-      "narration": "Black holes feel like science fiction, yet they begin as ordinary stars. Our Sun will never become one. You need a stellar giant at least twenty times more massive, burning furiously in deep space.",
+      "chapter": "Crushing a Giant Star",
+      "narration": "Imagine taking something twenty times heavier than our entire Sun, and crushing it down until it fits inside a single city. Sounds impossible, right? Yet the universe does it all the time. That is how a black hole is born.",
       "sfx": [
-        { "onWord": "stars", "type": "draw" },
-        { "onWord": "twenty", "type": "pop" }
+        { "onWord": "twenty", "type": "pop" },
+        { "onWord": "crushing", "type": "impact" },
+        { "onWord": "city", "type": "sparkle" }
       ],
-      "visualNotes": "KineticTitle + animated starfield + SVG size comparison drawing of 20x blue supergiant vs tiny yellow Sun."
+      "visualNotes": "Pull back from smiling Earth + waving Astronaut & Sun to blazing 20x monster star shrinking into a glowing city skyline."
     },
     {
-      "id": "tug-of-war",
-      "chapter": "The Tug-of-War",
-      "narration": "For millions of years, every massive star survives inside a violent tug-of-war. Gravity pulls trillions of tons of matter relentlessly inward, while nuclear fusion in the core blasts outward, holding the giant steady.",
+      "id": "pressure-cooker",
+      "chapter": "The Cosmic Pressure Cooker",
+      "narration": "For millions of years, a giant star is basically a cosmic pressure cooker. Its own monster gravity desperately wants to crush it into nothing. The only thing holding it up is a raging fire deep inside, pushing back with unimaginable force.",
       "sfx": [
-        { "onWord": "tug-of-war", "type": "draw" },
-        { "onWord": "Gravity", "type": "whoosh" },
-        { "onWord": "fusion", "type": "chime" }
+        { "onWord": "pressure", "type": "warp_hum" },
+        { "onWord": "crush", "type": "whoosh" },
+        { "onWord": "raging", "type": "chime" }
       ],
-      "visualNotes": "Animated SVG stellar cross-section with inward cyan gravity arrows balanced against outward golden nuclear fusion arrows."
+      "visualNotes": "Blazing geometric star with beaming ExpressiveFace pushing golden fire waves outward against curling cyan gravity tendrils."
     },
     {
-      "id": "iron-trap",
-      "chapter": "The Iron Trap",
-      "narration": "To keep shining, the core fuses lighter elements into heavier shells: hydrogen to helium, carbon, oxygen, and silicon. Then it hits iron. Fusing iron absorbs energy instead of releasing it, and the engine stalls.",
+      "id": "fire-dies",
+      "chapter": "When the Fire Goes Out",
+      "narration": "Everything stays in balance, until one day the star finally runs out of fuel. The fire goes out. And suddenly, nothing is left to fight gravity back.",
       "sfx": [
-        { "onWord": "shells", "type": "draw" },
-        { "onWord": "iron", "type": "pop" },
-        { "onWord": "stalls", "type": "impact" }
+        { "onWord": "fuel", "type": "whoosh" },
+        { "onWord": "out", "type": "impact" }
       ],
-      "visualNotes": "Concentric onion-shell draw-on (H->He->C->O->Si->Fe) with Rough.js bracket + animated energy-yield bar chart dropping below zero at Iron."
+      "visualNotes": "Fire dims; star's ExpressiveFace shifts from happy to worried/panicked as cyan-violet gravity spirals crush it smaller under rising camera zoom."
     },
     {
-      "id": "collapse",
-      "chapter": "Collapse & Supernova",
-      "narration": "Without outward pressure, gravity wins instantly. In a fraction of a second, the core plunges inward at twenty-five percent the speed of light, triggering a colossal supernova that blasts the outer layers across space.",
+      "id": "supernova",
+      "chapter": "Brighter Than a Galaxy",
+      "narration": "Faster than you can blink, the entire star slams inward at a quarter the speed of light, and explodes in a colossal supernova, shining brighter than an entire galaxy of billions of stars! Deep inside that cosmic fireworks show, the leftover core keeps shrinking, smaller and heavier, until it literally breaks space itself.",
       "sfx": [
-        { "onWord": "instantly", "type": "impact" },
-        { "onWord": "twenty-five", "type": "pop" },
-        { "onWord": "supernova", "type": "whoosh" }
+        { "onWord": "slams", "type": "supernova_boom" },
+        { "onWord": "brighter", "type": "sparkle" },
+        { "onWord": "breaks", "type": "impact" }
       ],
-      "visualNotes": "Dramatic spring core implosion, AnimatedStat counting to 25% c, and expanding luminous shockwave rings."
+      "visualNotes": "Implosion flash + camera shake + giant concentric Kurzgesagt neon shockwaves erupting across screen + shrinking pitch-black core."
     },
     {
-      "id": "event-horizon",
-      "chapter": "The Event Horizon",
-      "narration": "If enough mass remains crushed past the neutron-star limit, nothing can stop the fall. Spacetime warps so steeply around the core that past a boundary called the event horizon, even light cannot escape.",
+      "id": "hole-in-reality",
+      "chapter": "A Hole in Reality",
+      "narration": "What remains is a black hole, a place where gravity is so extreme that time slows down, space folds in on itself, and even the fastest thing in the universe, a beam of light, falls in and never comes back out.",
       "sfx": [
-        { "onWord": "Spacetime", "type": "draw" },
-        { "onWord": "horizon", "type": "chime" }
+        { "onWord": "time", "type": "warp_hum" },
+        { "onWord": "light", "type": "chime" }
       ],
-      "visualNotes": "Animated curved spacetime gravity-well grid drawn via DrawPath, glowing amber photon ring, bent/trapped light rays, and dashed Rough.js Event Horizon boundary."
+      "visualNotes": "Rotating KurzgesagtBlackHole with stepped accretion disk + bending/trapped golden light beams + slowing cosmic clock + wide-eyed floating Astronaut."
     },
     {
-      "id": "formula",
-      "chapter": "The Cosmic Formula",
-      "narration": "Massive star, iron trap, unstoppable collapse. A black hole is simply what remains when gravity wins the universe's ultimate tug-of-war.",
+      "id": "cosmic-twist",
+      "chapter": "Stardust Twist",
+      "narration": "Wildly enough, that violent explosion also scatters the stardust that builds new planets, and even us. Every black hole is proof that in our universe, even the biggest endings spark something extraordinary.",
       "sfx": [
-        { "onWord": "Massive", "type": "pop" },
-        { "onWord": "collapse", "type": "impact" },
-        { "onWord": "tug-of-war", "type": "chime" }
+        { "onWord": "stardust", "type": "sparkle" },
+        { "onWord": "extraordinary", "type": "chime" }
       ],
-      "visualNotes": "3-step FlowDiagram summary (20x+ Star -> Iron Core Collapse -> Event Horizon) with crisp closing hero badge."
+      "visualNotes": "Sweeping galaxy panorama with glowing stardust streams blooming into new planets and smiling Earth as KurzgesagtSpaceship cruises past."
     }
   ]
 }

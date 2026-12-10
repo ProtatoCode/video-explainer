@@ -1,4 +1,9 @@
-export type ThemeName = "editorial-paper" | "midnight-slate" | "studio-warm";
+export type ThemeName =
+  | "kurzgesagt-cosmos"
+  | "kurzgesagt-bio"
+  | "editorial-paper"
+  | "midnight-slate"
+  | "studio-warm";
 
 export type AspectPreset = "16:9" | "9:16";
 
@@ -15,7 +20,16 @@ export interface WordTiming {
 export interface ResolvedSfx {
   timeMs: number;
   frame: number;
-  type: "whoosh" | "pop" | "draw" | "chime" | "impact" | string;
+  type:
+    | "whoosh"
+    | "pop"
+    | "draw"
+    | "chime"
+    | "impact"
+    | "sparkle"
+    | "supernova_boom"
+    | "warp_hum"
+    | string;
 }
 
 export interface SceneTiming {

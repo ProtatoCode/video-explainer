@@ -3,10 +3,11 @@ import { AbsoluteFill, Sequence, staticFile } from "remotion";
 import { Audio } from "@remotion/media";
 import type { Caption } from "@remotion/captions";
 import {
+  AtmosphereLayer,
+  CinemaCaptions,
+  CinemaStage,
   getTheme,
-  KineticTitle,
-  SceneFrame,
-  WordCaptions,
+  WowCallout,
 } from "./kit";
 import type { ThemeName, TimingManifest } from "./types";
 import manifestJson from "./data/timing_manifest.json";
@@ -21,7 +22,7 @@ export interface VideoProps {
 }
 
 export const ExplainerVideo: React.FC<VideoProps> = ({
-  themeName = "midnight-slate",
+  themeName = "kurzgesagt-cosmos",
   includeAudio = false,
 }) => {
   const theme = getTheme(themeName);
@@ -36,24 +37,27 @@ export const ExplainerVideo: React.FC<VideoProps> = ({
           from={scene.startFrame}
           durationInFrames={scene.durationFrames}
         >
-          <SceneFrame
-            chapter={scene.chapter}
+          <CinemaStage
             sceneIndex={idx}
             totalScenes={manifest.scenes.length}
             durationFrames={scene.durationFrames}
             theme={theme}
+            zoomFrom={1.0}
+            zoomTo={1.07}
           >
-            <KineticTitle
-              eyebrow={scene.chapter}
-              title={manifest.title}
-              subtitle={scene.narration}
+            <AtmosphereLayer seed={idx + 11} />
+            <WowCallout
+              text={manifest.title}
+              subtext={scene.chapter}
               theme={theme}
+              startFrame={4}
+              y="46%"
             />
-          </SceneFrame>
+          </CinemaStage>
         </Sequence>
       ))}
 
-      <WordCaptions captions={captions} theme={theme} />
+      <CinemaCaptions captions={captions} theme={theme} />
     </AbsoluteFill>
   );
 };
