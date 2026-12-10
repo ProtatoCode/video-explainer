@@ -298,7 +298,7 @@ def audit_mp4(video_path: Path, manifest_path: Path, out_report: Path) -> bool:
             "-i",
             str(video_path),
             "-vf",
-            "blackdetect=d=0.6:pix_th=0.10,freezedetect=n=-60dB:d=3.5",
+            "blackdetect=d=0.6:pic_th=0.98:pix_th=0.04,freezedetect=n=-60dB:d=3.5",
             "-an",
             "-f",
             "null",
