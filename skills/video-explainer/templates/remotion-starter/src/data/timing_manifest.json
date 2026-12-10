@@ -1,0 +1,34 @@
+{
+  "title": "Starter Explainer Video",
+  "slug": "starter-explainer",
+  "fps": 30,
+  "voice": "en-US-AndrewMultilingualNeural",
+  "enginesUsed": ["edge"],
+  "totalDurationMs": 5000,
+  "totalFrames": 150,
+  "scenes": [
+    {
+      "id": "intro",
+      "chapter": "Introduction",
+      "narration": "Replace timing_manifest.json and captions.json using synthesize_audio.py.",
+      "startMs": 0,
+      "endMs": 5000,
+      "durationMs": 5000,
+      "speechDurationMs": 4500,
+      "startFrame": 0,
+      "durationFrames": 150,
+      "words": [
+        {
+          "text": "Starter",
+          "startMs": 100,
+          "endMs": 600,
+          "localStartMs": 100,
+          "localEndMs": 600,
+          "localStartFrame": 3,
+          "globalStartFrame": 3
+        }
+      ],
+      "resolvedSfx": []
+    }
+  ]
+}

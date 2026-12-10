@@ -1,0 +1,17 @@
+node_modules/
+out/
+dist/
+build/
+.remotion/
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
+__pycache__/
+*.pyc
+.venv/
+venv/
+qa_contact_sheet.png
+qa_report.json
+.DS_Store

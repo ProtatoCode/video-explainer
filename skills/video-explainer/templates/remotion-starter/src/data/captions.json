@@ -1,0 +1,23 @@
+[
+  {
+    "text": "Starter",
+    "startMs": 100,
+    "endMs": 600,
+    "timestampMs": 350,
+    "confidence": null
+  },
+  {
+    "text": " explainer",
+    "startMs": 620,
+    "endMs": 1200,
+    "timestampMs": 910,
+    "confidence": null
+  },
+  {
+    "text": " video.",
+    "startMs": 1220,
+    "endMs": 1800,
+    "timestampMs": 1510,
+    "confidence": null
+  }
+]

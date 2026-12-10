@@ -1,0 +1,74 @@
+{
+  "title": "How Black Holes Form",
+  "slug": "how-black-holes-form",
+  "theme": "midnight-slate",
+  "aspectRatio": "16:9",
+  "fps": 30,
+  "voice": "en-US-AndrewMultilingualNeural",
+  "scenes": [
+    {
+      "id": "hook",
+      "chapter": "The Cosmic Paradox",
+      "narration": "Black holes feel like science fiction, yet they begin as ordinary stars. Our Sun will never become one. You need a stellar giant at least twenty times more massive, burning furiously in deep space.",
+      "sfx": [
+        { "onWord": "stars", "type": "draw" },
+        { "onWord": "twenty", "type": "pop" }
+      ],
+      "visualNotes": "KineticTitle + animated starfield + SVG size comparison drawing of 20x blue supergiant vs tiny yellow Sun."
+    },
+    {
+      "id": "tug-of-war",
+      "chapter": "The Tug-of-War",
+      "narration": "For millions of years, every massive star survives inside a violent tug-of-war. Gravity pulls trillions of tons of matter relentlessly inward, while nuclear fusion in the core blasts outward, holding the giant steady.",
+      "sfx": [
+        { "onWord": "tug-of-war", "type": "draw" },
+        { "onWord": "Gravity", "type": "whoosh" },
+        { "onWord": "fusion", "type": "chime" }
+      ],
+      "visualNotes": "Animated SVG stellar cross-section with inward cyan gravity arrows balanced against outward golden nuclear fusion arrows."
+    },
+    {
+      "id": "iron-trap",
+      "chapter": "The Iron Trap",
+      "narration": "To keep shining, the core fuses lighter elements into heavier shells: hydrogen to helium, carbon, oxygen, and silicon. Then it hits iron. Fusing iron absorbs energy instead of releasing it, and the engine stalls.",
+      "sfx": [
+        { "onWord": "shells", "type": "draw" },
+        { "onWord": "iron", "type": "pop" },
+        { "onWord": "stalls", "type": "impact" }
+      ],
+      "visualNotes": "Concentric onion-shell draw-on (H->He->C->O->Si->Fe) with Rough.js bracket + animated energy-yield bar chart dropping below zero at Iron."
+    },
+    {
+      "id": "collapse",
+      "chapter": "Collapse & Supernova",
+      "narration": "Without outward pressure, gravity wins instantly. In a fraction of a second, the core plunges inward at twenty-five percent the speed of light, triggering a colossal supernova that blasts the outer layers across space.",
+      "sfx": [
+        { "onWord": "instantly", "type": "impact" },
+        { "onWord": "twenty-five", "type": "pop" },
+        { "onWord": "supernova", "type": "whoosh" }
+      ],
+      "visualNotes": "Dramatic spring core implosion, AnimatedStat counting to 25% c, and expanding luminous shockwave rings."
+    },
+    {
+      "id": "event-horizon",
+      "chapter": "The Event Horizon",
+      "narration": "If enough mass remains crushed past the neutron-star limit, nothing can stop the fall. Spacetime warps so steeply around the core that past a boundary called the event horizon, even light cannot escape.",
+      "sfx": [
+        { "onWord": "Spacetime", "type": "draw" },
+        { "onWord": "horizon", "type": "chime" }
+      ],
+      "visualNotes": "Animated curved spacetime gravity-well grid drawn via DrawPath, glowing amber photon ring, bent/trapped light rays, and dashed Rough.js Event Horizon boundary."
+    },
+    {
+      "id": "formula",
+      "chapter": "The Cosmic Formula",
+      "narration": "Massive star, iron trap, unstoppable collapse. A black hole is simply what remains when gravity wins the universe's ultimate tug-of-war.",
+      "sfx": [
+        { "onWord": "Massive", "type": "pop" },
+        { "onWord": "collapse", "type": "impact" },
+        { "onWord": "tug-of-war", "type": "chime" }
+      ],
+      "visualNotes": "3-step FlowDiagram summary (20x+ Star -> Iron Core Collapse -> Event Horizon) with crisp closing hero badge."
+    }
+  ]
+}
