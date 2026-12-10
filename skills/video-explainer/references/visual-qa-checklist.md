@@ -23,10 +23,14 @@ Inspect `qa_contact_sheet.png` (and spot-check `9:16` stills if targeting vertic
 - `freezeDurationsSec` empty (no `>3.5s` completely frozen frames).
 - Integrated loudness (`ebur128`) within `-17.5` to `-11.0 LUFS` (target `-14 LUFS`).
 
-## Linux Headless Chrome Render Flags
+## Linux Headless / Cloud CPU Render Flags
 
-On headless Linux containers/VMs without GPU acceleration, pass:
+On headless Linux containers/VMs without GPU acceleration:
+- Prefer Remotion's lightweight `chrome-headless-shell` (`npx remotion browser ensure`) and `--x264-preset=veryfast --codec=h264`.
+- On 2-vCPU cloud VMs, if 1080p renders slowly, pass `--scale=0.666667` for crisp 1280×720 HD (~2.2× faster):
 
 ```bash
---browser-executable=/usr/bin/google-chrome --concurrency=2 --gl=swangle --codec=h264
+npx remotion render <CompositionId> out/video.mp4 \
+  --concurrency=2 --x264-preset=veryfast --codec=h264
 ```
+

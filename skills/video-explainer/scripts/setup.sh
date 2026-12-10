@@ -74,6 +74,7 @@ if [ "$NEED_NPM_INSTALL" = true ]; then
   (
     cd "$RUNTIME_DIR"
     npm install --no-audit --no-fund
+    ./node_modules/.bin/remotion browser ensure
   )
 else
   echo "Remotion runtime cache already up to date."

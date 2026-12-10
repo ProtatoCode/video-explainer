@@ -56,34 +56,12 @@ export const SceneFrame: React.FC<SceneFrameProps> = ({
     <AbsoluteFill
       style={{
         backgroundColor: theme.bg,
+        backgroundImage: `linear-gradient(to right, ${theme.grid} 1px, transparent 1px), linear-gradient(to bottom, ${theme.grid} 1px, transparent 1px)`,
+        backgroundSize: "64px 64px",
         color: theme.text,
         overflow: "hidden",
       }}
     >
-      {/* Subtle architectural grid backdrop */}
-      <svg
-        width={width}
-        height={height}
-        style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-      >
-        <defs>
-          <pattern
-            id={`grid-${sceneIndex}`}
-            width="64"
-            height="64"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M 64 0 L 0 0 0 64"
-              fill="none"
-              stroke={theme.grid}
-              strokeWidth="1"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#grid-${sceneIndex})`} />
-      </svg>
-
       {/* Top Editorial Header & Chapter Strip */}
       <div
         style={{

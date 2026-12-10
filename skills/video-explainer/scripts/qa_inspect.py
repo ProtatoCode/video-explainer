@@ -333,7 +333,7 @@ def audit_mp4(video_path: Path, manifest_path: Path, out_report: Path) -> bool:
     checks = {
         "hasVideoStream": v_stream is not None,
         "hasAudioStream": a_stream is not None,
-        "validResolution": width >= 1080 and height >= 1080,
+        "validResolution": min(width, height) >= 720 and max(width, height) >= 1280,
         "fpsMatches": abs(actual_fps - expected_fps) <= 0.5,
         "durationSyncedWithin350ms": duration_diff_ms <= 350,
         "noLongBlackSegments": len(black_segments) == 0,

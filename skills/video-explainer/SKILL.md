@@ -127,9 +127,8 @@ Read [visual-qa-checklist.md](./references/visual-qa-checklist.md) and run both 
 3. **Final Render:**
    ```bash
    npx remotion render <Composition16x9> <project>/out/<slug>.mp4 \
-     --browser-executable=/usr/bin/google-chrome \
      --concurrency=2 \
-     --gl=swangle \
+     --x264-preset=veryfast \
      --codec=h264
    ```
 4. **Gate 2 (Mechanical MP4 Audit):**
